@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minimalist Pro Clock</title>
+    <style>
+        :root {
+            --neon: #00f2fe;
+            --pink: #ff0080;
+            --glass: rgba(255, 255, 255, 0.1);
+        }
+
+        body, html {
+            margin: 0; padding: 0; height: 100vh; width: 100vw;
+            background: #020205; color: white;
+            font-family: 'Segoe UI', sans-serif; overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        /* Анимированный фон */
+        .bg-wrapper {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1; background: #010103;
+        }
+        .blob {
+            position: absolute; width: 500px; height: 500px;
+            background: var(--neon); border-radius: 50%;
+            filter: blur(100px); opacity: 0.3;
+            animation: move 20s infinite alternate ease-in-out;
+        }
+        .blob:nth-child(2) { background: var(--pink); right: -5%; bottom: -5%; animation-delay: -5s; }
+        @keyframes move { from { transform: translate(-10%, -10%); } to { transform: translate(20%, 20%); } }
+
+        /* Центр: Часы */
+        .clock-center { text-align: center; z-index: 10; }
+        #time { font-size: 8rem; font-weight: 800; margin: 0; text-shadow: 0 0 30px var(--neon); }
+        #date { font-size: 1.2rem; opacity: 0.6; letter-spacing: 5px; text-transform: uppercase; }
+        #city-label { margin-top: 10px; color: var(--neon); font-size: 0.9rem; letter-spacing: 2px; }
+
+        /* Кнопки управления (снизу) */
+        .dock {
+            position: fixed; bottom: 30px; display: flex; gap: 20px; z-index: 100;
+        }
+        .icon-btn {
+            width: 60px; height: 60px; border-radius: 50%;
+            background: var(--glass); border: 1px solid rgba(255,255,255,0.2);
+            color: white; font-size: 1.5rem; cursor: pointer;
+            display: flex; justify-content: center; align-items: center;
+            backdrop-filter: blur(10px); transition: 0.3s;
+        }
+        .icon-btn:hover { background: var(--neon); color: black; transform: translateY(-5px); }
+
+        /* Всплывающие панели */
+        .modal {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -40%) scale(0.9);
+            background: rgba(10, 10, 15, 0.95); backdrop-filter: blur(20px);
+            padding: 30px; border-radius: 30px; border: 1px solid var(--neon);
+            width: 300px; z-index: 200; opacity: 0; pointer-events: none;
+            transition: 0.3s ease; box-shadow: 0 0 50px rgba(0,0,0,0.8);
+        }
+        .modal.active { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; color: var(--neon); }
+        .close-btn { cursor: pointer; font-size: 1.2rem; }
+
+        /* Стили внутри модалок */
+        button.action-btn {
+            width: 100%; padding: 12px; margin-top: 10px; border: none;
+            border-radius: 12px; background: var(--neon); color: black; font-weight: bold; cursor: pointer;
+        }
+        input, select {
+            width: 100%; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1);
+            background: rgba(255,255,255,0.05); color: white; margin-bottom: 10px; outline: none;
+        }
+        .country-list-btn { 
+            width: 100%; padding: 10px; background: none; border: none; color: white; 
+            text-align: left; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .country-list-btn:hover { color: var(--neon); }
+
+        /* Будильник зазвенел */
+        #stopBtn { display: none; background: var(--pink); color: white; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="bg-wrapper">
+        <div class="blob"></div>
+        <div class="blob"></div>
+    </div>
+
+    <div class="clock-center">
+        <div id="date">Загрузка...</div>
+        <div id="time">00:00:00</div>
+        <div id="city-label">МЕСТНОЕ ВРЕМЯ</div>
+        <button id="stopBtn" class="action-btn" onclick="stopAlarm()">ВЫКЛЮЧИТЬ БУДИЛЬНИК</button>
+    </div>
+
+    <div class="dock">
+        <div class="icon-btn" onclick="openModal('modalCountries')" title="Страны">🌍</div>
+        <div class="icon-btn" onclick="openModal('modalTimer')" title="Таймер">⏳</div>
+        <div class="icon-btn" onclick="openModal('modalAlarm')" title="Будильник">⏰</div>
+        <div class="icon-btn" onclick="changeDesign()" title="Сменить дизайн">🎨</div>
+    </div>
+
+    <div class="modal" id="modalCountries">
+        <div class="modal-header">
+            <span>ВЫБОР СТРАНЫ</span>
+            <span class="close-btn" onclick="closeModals()">✕</span>
+        </div>
+        <button class="country-list-btn" onclick="setZone('local')">📍 Мой город</button>
+        <button class="country-list-btn" onclick="setZone('Europe/Moscow')">🇷🇺 Москва</button>
+        <button class="country-list-btn" onclick="setZone('America/New_York')">🇺🇸 Нью-Йорк</button>
+        <button class="country-list-btn" onclick="setZone('Asia/Tokyo')">🇯🇵 Токио</button>
+        <button class="country-list-btn" onclick="setZone('Europe/London')">🇬🇧 Лондон</button>
+    </div>
+
+    <div class="modal" id="modalTimer">
+        <div class="modal-header">
+            <span>ТАЙМЕР</span>
+            <span class="close-btn" onclick="closeModals()">✕</span>
+        </div>
+        <div id="tDisplay" style="font-size: 2rem; text-align: center; margin-bottom: 15px; color: var(--neon);">00:00</div>
+        <input type="number" id="tInput" placeholder="Минуты">
+        <button class="action-btn" onclick="startTimer()">ЗАПУСТИТЬ</button>
+    </div>
+
+    <div class="modal" id="modalAlarm">
+        <div class="modal-header">
+            <span>БУДИЛЬНИК</span>
+            <span class="close-btn" onclick="closeModals()">✕</span>
+        </div>
+        <input type="time" id="aInput">
+        <button class="action-btn" onclick="setAlarm()" style="background: var(--pink); color: white;">УСТАНОВИТЬ</button>
+        <div id="aStatus" style="font-size: 0.8rem; margin-top: 10px; text-align: center;"></div>
+    </div>
+
+    <script>
+        let zone = 'local', tInt, alarmTime = null, isRinging = false;
+        const aCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        // Управление модальными окнами
+        function openModal(id) {
+            playClick();
+            closeModals();
+            document.getElementById(id).classList.add('active');
+        }
+
+        function closeModals() {
+            document.querySelectorAll('.modal').forEach(m => m.classList.remove('active'));
+        }
+
+        // Звуки
+        function playSound(f, d) {
+            if(aCtx.state === 'suspended') aCtx.resume();
+            const o = aCtx.createOscillator(), g = aCtx.createGain();
+            o.frequency.value = f; g.gain.value = 0.1;
+            o.connect(g); g.connect(aCtx.destination);
+            o.start(); o.stop(aCtx.currentTime + d);
+        }
+        function playClick() { playSound(600, 0.1); }
+
+        // Обновление часов
+        function update() {
+            const n = new Date();
+            const opt = { hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false };
+            if(zone !== 'local') opt.timeZone = zone;
+            
+            const timeStr = n.toLocaleTimeString('ru-RU', opt);
+            document.getElementById('time').innerText = timeStr;
+            document.getElementById('date').innerText = n.toLocaleDateString('ru-RU', {weekday:'long', day:'numeric', month:'long'});
+
+            // Проверка будильника
+            if(alarmTime === timeStr.substring(0, 5) && !isRinging) startRinging();
+        }
+
+        function setZone(z) {
+            playClick();
+            zone = z;
+            document.getElementById('city-label').innerText = z === 'local' ? 'МЕСТНОЕ ВРЕМЯ' : z.split('/')[1].toUpperCase();
+            closeModals();
+        }
+
+        function changeDesign() {
+            playClick();
+            const h = Math.floor(Math.random() * 360);
+            document.documentElement.style.setProperty('--neon', `hsl(${h}, 100%, 50%)`);
+        }
+
+        // Таймер и Будильник
+        function startTimer() {
+            playClick();
+            clearInterval(tInt);
+            let s = (parseInt(document.getElementById('tInput').value) || 0) * 60;
+            if(s <= 0) return;
+            closeModals();
+            tInt = setInterval(() => {
+                if(s <= 0) { clearInterval(tInt); startRinging(); return; }
+                s--;
+                document.getElementById('tDisplay').innerText = `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+            }, 1000);
+        }
+
+        function setAlarm() {
+            playClick();
+            alarmTime = document.getElementById('aInput').value;
+            if(alarmTime) {
+                document.getElementById('aStatus').innerText = "Установлено на " + alarmTime;
+                setTimeout(closeModals, 1000);
+            }
+        }
+
+        function startRinging() {
+            isRinging = true;
+            document.getElementById('stopBtn').style.display = 'block';
+            let loop = setInterval(() => {
+                if(!isRinging) clearInterval(loop);
+                else playSound(440, 0.3);
+            }, 1000);
+        }
+
+        function stopAlarm() {
+            isRinging = false; alarmTime = null;
+            document.getElementById('stopBtn').style.display = 'none';
+        }
+
+        setInterval(update, 1000);
+        update();
+    </script>
+</body>
+</html>
